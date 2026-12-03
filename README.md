@@ -79,6 +79,9 @@ point crowdsec at it by setting the plugin url to `http://127.0.0.1:9877/crowdse
 | `ignore_guests` | empty | vmids to skip |
 | `dry_run` | `false` | print payloads instead of posting |
 
+## docs
+the code is explained piece by piece in the [wiki](wiki/Home.md): architecture, the sender pipeline, every alert source, a reference of all alerts, configuration, install and development notes.
+
 ## credits
 the idea that alerts should be rare comes from every pager rotation that ever burned someone out. discord embeds, rate limit headers and `allowed_mentions` are documented by discord.
 
