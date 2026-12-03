@@ -4,7 +4,7 @@ a complete walkthrough for two proxmox nodes. every step is a block you can past
 
 what you need before you start:
 - root ssh access to both nodes, and the nodes can reach each other on port 9877
-- one discord webhook per channel you want (general, security, backup). one webhook for all three also works, see [Configuration](Configuration)
+- one discord webhook per channel you want (general, security, backup). one webhook for all three also works, see [Configuration](Configuration.md)
 - about five minutes
 
 ## 1. create the webhooks
@@ -48,7 +48,7 @@ EOF
 )
 chmod 600 /etc/alertd/config.toml
 ```
-all other settings have defaults, see [Configuration](Configuration) for the full list.
+all other settings have defaults, see [Configuration](Configuration.md) for the full list.
 
 ## 4. install and start on node1
 ```
@@ -227,7 +227,7 @@ it runs as root because `pvesh`, `smartctl` and reading the whole journal need i
 | peer message every few minutes | the token differs between the nodes, port 9877 is blocked, or the other daemon is down |
 | a stopped container pings | by design. add its vmid to `ignore_guests` in the config |
 | a stopped container never pings | this daemon never saw it running, start it once |
-| too many pings | find the alert in the [Alert Reference](Alert-Reference) and lower its severity |
+| too many pings | find the alert in the [Alert Reference](Alert-Reference.md) and lower its severity |
 | no crowdsec alerts | `cscli notifications test http_default`, then `journalctl -u crowdsec` for plugin errors |
 | `smartctl` finds nothing | run `smartctl --scan -j` by hand. usb bridges often need `-d sat`, the scan reports it |
 | high memory | it should stay near 4 MB. check the size of `spool.json` |

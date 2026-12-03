@@ -66,7 +66,7 @@ every payload is printed as `[dry-run:<channel>] {...}`. `logger` feeds the real
 2. for a value with thresholds, call `self.level(key, label, pct, warn, crit, detail)`. it handles hysteresis and sends warn, crit and recovery for you
 3. for a plain good or bad state, call `self.flag(key, bad, title_bad, title_ok, body)`
 4. call the method from `run()` with a modulus on `self.tick`, so it runs at the interval you want
-5. add the title to the [Alert Reference](Alert-Reference)
+5. add the title to the [Alert Reference](Alert-Reference.md)
 
 keys must be unique per thing being watched, include the node and the device or name.
 

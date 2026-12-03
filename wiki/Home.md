@@ -5,14 +5,14 @@ alertd is one small rust daemon per proxmox node. it watches logs and the cluste
 this wiki explains the code piece by piece, so you can run it, change it, or rebuild the idea in another language.
 
 ## pages
-- [Architecture](Architecture): the threads, the data flow and the module map
-- [Sender Pipeline](Sender-Pipeline): dedup, batching, rate limit, retry, spool and the discord payload
-- [Alert Sources](Alert-Sources): journal parsing, the poller, the peer check, crowdsec and mail
-- [Alert Reference](Alert-Reference): every alert, its severity, channel, threshold and cooldown
-- [Configuration](Configuration): every key of `config.toml` and every environment variable
-- [Local API and CLI](Local-API-and-CLI): the http endpoints and the command line
-- [Install and Operate](Install-and-Operate): building, deploying, crowdsec and mail wiring, upgrades, troubleshooting
-- [Development](Development): tests, how to add a new alert, how to add a new source, design decisions
+- [Architecture](Architecture.md): the threads, the data flow and the module map
+- [Sender Pipeline](Sender-Pipeline.md): dedup, batching, rate limit, retry, spool and the discord payload
+- [Alert Sources](Alert-Sources.md): journal parsing, the poller, the peer check, crowdsec and mail
+- [Alert Reference](Alert-Reference.md): every alert, its severity, channel, threshold and cooldown
+- [Configuration](Configuration.md): every key of `config.toml` and every environment variable
+- [Local API and CLI](Local-API-and-CLI.md): the http endpoints and the command line
+- [Install and Operate](Install-and-Operate.md): building, deploying, crowdsec and mail wiring, upgrades, troubleshooting
+- [Development](Development.md): tests, how to add a new alert, how to add a new source, design decisions
 
 ## the idea in four lines
 1. sources turn events into `Alert` values and push them into one queue

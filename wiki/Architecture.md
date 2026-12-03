@@ -58,7 +58,7 @@ pub struct Alert {
 - `channel` is `general`, `security` or `backup`. an unknown channel falls back to `general`
 - `key` turns on dedup. empty means "always send"
 - `cooldown` overrides the default dedup time for this alert, in seconds
-- `batch`, `window` and `wave` turn on batching, see [Sender Pipeline](Sender-Pipeline)
+- `batch`, `window` and `wave` turn on batching, see [Sender Pipeline](Sender-Pipeline.md)
 
 the same struct is the json body of `POST /event`, so anything that can call curl can raise an alert.
 
