@@ -13,10 +13,11 @@ in discord: channel settings, integrations, webhooks, new webhook, copy the url.
 ## 2. get the binary on node1
 the easy way is the prebuilt release, a static x86_64 binary of about 2 MB with no dependencies. it runs on any linux distribution.
 ```
-curl -fsSL -o /tmp/alertd.tar.gz https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz
-curl -fsSL -o /tmp/alertd.tar.gz.sha256 https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz.sha256
-(cd /tmp && sha256sum -c alertd.tar.gz.sha256)
-tar -xzf /tmp/alertd.tar.gz -C /opt
+cd /tmp
+curl -fsSLO https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz
+curl -fsSLO https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz.sha256
+sha256sum -c alertd-linux-x86_64.tar.gz.sha256
+tar -xzf alertd-linux-x86_64.tar.gz -C /opt
 mv /opt/alertd-linux-x86_64 /opt/alertd-src
 ```
 the checksum line must print `OK`. the files end up in `/opt/alertd-src`, the same place the build from source uses, so the following steps are identical.
