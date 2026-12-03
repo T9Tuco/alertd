@@ -53,20 +53,11 @@ plain rust, no async runtime. `ureq` with rustls for discord, `tiny_http` for th
 - `peer` the node to node heartbeat
 
 ## install
-on a debian 13 box, as root. the full two node walkthrough with crowdsec, mail and proxmox wiring is in [install and operate](https://github.com/T9Tuco/alertd/wiki/Install-and-Operate), this is the short version.
+on an x86_64 linux box as root, no rust needed. the full two node walkthrough with crowdsec, mail and proxmox wiring is in [install and operate](https://github.com/T9Tuco/alertd/wiki/Install-and-Operate), this is the short version.
 
 ```
-apt update && apt install -y build-essential pkg-config git curl openssl
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-. "$HOME/.cargo/env"
-git clone https://github.com/T9Tuco/alertd.git /opt/alertd-src
-cd /opt/alertd-src
-cargo build --release --locked
-```
-
-write the config, then install and start:
-
-```
+curl -fsSL https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz | tar xz -C /opt
+cd /opt/alertd-linux-x86_64
 install -d -m 700 /etc/alertd
 install -m 600 deploy/config.example.toml /etc/alertd/config.toml
 nano /etc/alertd/config.toml
@@ -75,7 +66,17 @@ alertd check-config
 alertd send info general "alertd test" "quiet message, no ping"
 ```
 
-every node gets its own config with the same `token` and `peer` pointing at the other node. to send a manual message use `alertd send crit general "title" "text"`.
+the release is one static binary of about 2 MB. every node gets its own config with the same `token` and `peer` pointing at the other node. to send a manual message use `alertd send crit general "title" "text"`.
+
+to build from source instead:
+
+```
+apt update && apt install -y build-essential pkg-config git curl openssl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+. "$HOME/.cargo/env"
+git clone https://github.com/T9Tuco/alertd.git /opt/alertd-src
+cd /opt/alertd-src && cargo build --release --locked && ./deploy/install.sh
+```
 
 all keys with their defaults are in [configuration](https://github.com/T9Tuco/alertd/wiki/Configuration).
 

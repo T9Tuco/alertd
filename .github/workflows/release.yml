@@ -1,0 +1,53 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "tag to build and publish"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+      - name: test
+        run: cargo test --locked
+      - name: build
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - name: package
+        run: |
+          set -euo pipefail
+          name=alertd-linux-x86_64
+          mkdir -p "dist/$name"
+          install -m 755 target/x86_64-unknown-linux-musl/release/alertd "dist/$name/alertd"
+          cp -r deploy "dist/$name/deploy"
+          cp README.md LICENSE "dist/$name/"
+          tar -C dist -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+      - name: publish release
+        run: |
+          set -euo pipefail
+          notes="static x86_64 linux binary, no dependencies. see the README for the install steps."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" alertd-linux-x86_64.tar.gz alertd-linux-x86_64.tar.gz.sha256 --clobber
+          else
+            gh release create "$TAG" alertd-linux-x86_64.tar.gz alertd-linux-x86_64.tar.gz.sha256 --title "$TAG" --notes "$notes"
+          fi

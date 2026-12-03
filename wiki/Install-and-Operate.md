@@ -10,7 +10,18 @@ what you need before you start:
 ## 1. create the webhooks
 in discord: channel settings, integrations, webhooks, new webhook, copy the url. do this for `general`, `security` and `backup`. a webhook url is a password, never paste it anywhere public.
 
-## 2. build once on node1
+## 2. get the binary on node1
+the easy way is the prebuilt release, a static x86_64 binary of about 2 MB with no dependencies. it runs on any linux distribution.
+```
+curl -fsSL -o /tmp/alertd.tar.gz https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz
+curl -fsSL -o /tmp/alertd.tar.gz.sha256 https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz.sha256
+(cd /tmp && sha256sum -c alertd.tar.gz.sha256)
+tar -xzf /tmp/alertd.tar.gz -C /opt
+mv /opt/alertd-linux-x86_64 /opt/alertd-src
+```
+the checksum line must print `OK`. the files end up in `/opt/alertd-src`, the same place the build from source uses, so the following steps are identical.
+
+or build it yourself, for example to read the code first or to change something:
 ```
 apt update && apt install -y build-essential pkg-config git curl openssl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
@@ -20,7 +31,7 @@ cd /opt/alertd-src
 cargo test --locked
 cargo build --release --locked
 ```
-the build takes about a minute and leaves `/opt/alertd-src/target/release/alertd`, around 2 MB. you only build on one machine, node2 gets a copy of the binary in step 6. the toolchain can also live in a container, any debian 13 machine works.
+the build takes about a minute. you only need one of the two ways on one machine, node2 gets a copy of the installed binary in step 6.
 
 ## 3. write the config on node1
 set your values, then paste the whole block. it creates a random shared token and prints it, keep it for node2.
@@ -72,8 +83,8 @@ alertd send crit general "alertd ping test" "this one pings everyone"
 paste this on node1 to copy the binary and the unit:
 ```
 NODE2=192.168.1.12
-scp /opt/alertd-src/target/release/alertd root@$NODE2:/usr/local/bin/alertd
-scp /opt/alertd-src/deploy/alertd.service root@$NODE2:/etc/systemd/system/alertd.service
+scp /usr/local/bin/alertd root@$NODE2:/usr/local/bin/alertd
+scp /etc/systemd/system/alertd.service root@$NODE2:/etc/systemd/system/alertd.service
 ```
 then paste this on node2. use the same webhooks and the same token as on node1, and point `PEER_IP` at node1:
 ```
@@ -172,18 +183,25 @@ cat /var/lib/alertd/state.json
 expect `active`, about 4 MB of rss and no error lines in the journal. after the first poll tick `state.json` lists the guests that were running.
 
 ## upgrade
-on the build machine:
+on node1, with the prebuilt release:
+```
+rm -rf /opt/alertd-src
+curl -fsSL https://github.com/T9Tuco/alertd/releases/latest/download/alertd-linux-x86_64.tar.gz | tar xz -C /opt
+mv /opt/alertd-linux-x86_64 /opt/alertd-src
+install -m 755 /opt/alertd-src/alertd /usr/local/bin/alertd
+systemctl restart alertd
+scp /usr/local/bin/alertd root@192.168.1.12:/usr/local/bin/alertd.new
+ssh root@192.168.1.12 'mv /usr/local/bin/alertd.new /usr/local/bin/alertd && systemctl restart alertd'
+```
+or from source:
 ```
 cd /opt/alertd-src
 git pull
-cargo test --locked
 cargo build --release --locked
 install -m 755 target/release/alertd /usr/local/bin/alertd
 systemctl restart alertd
-scp target/release/alertd root@192.168.1.12:/usr/local/bin/alertd.new
-ssh root@192.168.1.12 'mv /usr/local/bin/alertd.new /usr/local/bin/alertd && systemctl restart alertd'
 ```
-state and spool survive restarts. while one node restarts, the other may report it as unreachable after three minutes, which is the peer check working.
+then copy the binary to node2 as above. state and spool survive restarts. while one node restarts, the other may report it as unreachable after three minutes, which is the peer check working.
 
 ## uninstall
 ```
