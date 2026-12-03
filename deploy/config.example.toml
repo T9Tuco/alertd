@@ -1,0 +1,17 @@
+listen = "0.0.0.0:9877"
+token = "change-me-to-a-long-random-string"
+peer = "http://192.168.1.12:9877"
+peer_name = "node2"
+check_backups = true
+backup_stale_hours = 30
+digest_hour = 8
+down_grace_secs = 120
+wave_threshold = 5
+dedup_secs = 900
+ignore_guests = []
+priority_scenarios = ["ssh", "vaultwarden", "proxmox", "pve"]
+
+[webhooks]
+general = "https://discord.com/api/webhooks/ID/TOKEN"
+security = "https://discord.com/api/webhooks/ID/TOKEN"
+backup = "https://discord.com/api/webhooks/ID/TOKEN"

@@ -1,0 +1,17 @@
+[Unit]
+Description=alertd Discord alerting
+After=network-online.target pve-cluster.service
+
+[Service]
+ExecStart=/usr/local/bin/alertd
+Restart=always
+RestartSec=5
+StateDirectory=alertd
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=64M
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
