@@ -1,42 +1,119 @@
 # Install and Operate
 
-## requirements
-- a debian 13 machine for the build, the same release as the nodes, so the binary links against the same libc
-- a recent rust toolchain
-- on the nodes: `pvesh`, `smartctl`, `journalctl`, `systemctl` and `timeout`, all present on a normal proxmox install
-- one or three discord webhooks
+a complete walkthrough for two proxmox nodes. every step is a block you can paste into a root shell. replace the example values first. repo: `https://github.com/T9Tuco/alertd`
 
-the proxmox hosts themselves do not need a toolchain. build in a container or on any debian 13 box and copy the binary.
+what you need before you start:
+- root ssh access to both nodes, and the nodes can reach each other on port 9877
+- one discord webhook per channel you want (general, security, backup). one webhook for all three also works, see [Configuration](Configuration)
+- about five minutes
 
-## build
+## 1. create the webhooks
+in discord: channel settings, integrations, webhooks, new webhook, copy the url. do this for `general`, `security` and `backup`. a webhook url is a password, never paste it anywhere public.
+
+## 2. build once on node1
 ```
+apt update && apt install -y build-essential pkg-config git curl openssl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+. "$HOME/.cargo/env"
+git clone https://github.com/T9Tuco/alertd.git /opt/alertd-src
+cd /opt/alertd-src
 cargo test --locked
 cargo build --release --locked
 ```
-the release profile is tuned for size: `opt-level = "s"`, `lto`, one codegen unit, `panic = "abort"`, symbols stripped. the result is about 2 MB. `ureq` uses rustls, so there is no openssl dependency.
+the build takes about a minute and leaves `/opt/alertd-src/target/release/alertd`, around 2 MB. you only build on one machine, node2 gets a copy of the binary in step 6. the toolchain can also live in a container, any debian 13 machine works.
 
-## install
+## 3. write the config on node1
+set your values, then paste the whole block. it creates a random shared token and prints it, keep it for node2.
 ```
+GENERAL='https://discord.com/api/webhooks/ID/TOKEN'
+SECURITY='https://discord.com/api/webhooks/ID/TOKEN'
+BACKUP='https://discord.com/api/webhooks/ID/TOKEN'
+PEER_IP=192.168.1.12
+PEER_NAME=node2
+TOKEN=$(openssl rand -hex 24)
+echo "token: $TOKEN"
+
+install -d -m 700 /etc/alertd
+(umask 077; cat > /etc/alertd/config.toml <<EOF
+token = "$TOKEN"
+peer = "http://$PEER_IP:9877"
+peer_name = "$PEER_NAME"
+check_backups = true
+
+[webhooks]
+general = "$GENERAL"
+security = "$SECURITY"
+backup = "$BACKUP"
+EOF
+)
+chmod 600 /etc/alertd/config.toml
+```
+all other settings have defaults, see [Configuration](Configuration) for the full list.
+
+## 4. install and start on node1
+```
+cd /opt/alertd-src
 ./deploy/install.sh
+/usr/local/bin/alertd check-config
+systemctl status alertd --no-pager
 ```
-the script copies the binary to `/usr/local/bin/alertd`, creates `/etc/alertd` with mode 700, installs the example config as `config.toml` with mode 600 if none exists yet, installs and starts the systemd unit.
+`install.sh` copies the binary, installs the unit and starts the service. it keeps your config, because one already exists. `check-config` should print your node name, three webhooks and the peer.
 
-then edit `/etc/alertd/config.toml`, run `alertd check-config`, and `systemctl restart alertd`. repeat on every node.
+## 5. quick test on node1
+```
+alertd send info general "alertd test" "quiet message, no ping"
+```
+a message should appear in the general channel within a few seconds. test a ping only when you are ready for one:
+```
+alertd send crit general "alertd ping test" "this one pings everyone"
+```
 
-### the unit
-| setting | why |
-|---|---|
-| `After=network-online.target pve-cluster.service` | `pvesh` needs the cluster filesystem |
-| `Restart=always`, `RestartSec=5` | a crash is a short gap, not an outage |
-| `StateDirectory=alertd` | systemd creates `/var/lib/alertd` |
-| `NoNewPrivileges`, `ProtectHome`, `PrivateTmp` | cheap hardening that does not interfere with `pvesh` |
-| `MemoryMax=64M`, `Nice=10` | the daemon can never become the problem |
+## 6. node2
+paste this on node1 to copy the binary and the unit:
+```
+NODE2=192.168.1.12
+scp /opt/alertd-src/target/release/alertd root@$NODE2:/usr/local/bin/alertd
+scp /opt/alertd-src/deploy/alertd.service root@$NODE2:/etc/systemd/system/alertd.service
+```
+then paste this on node2. use the same webhooks and the same token as on node1, and point `PEER_IP` at node1:
+```
+GENERAL='https://discord.com/api/webhooks/ID/TOKEN'
+SECURITY='https://discord.com/api/webhooks/ID/TOKEN'
+BACKUP='https://discord.com/api/webhooks/ID/TOKEN'
+PEER_IP=192.168.1.11
+PEER_NAME=node1
+TOKEN='the token printed on node1'
 
-it runs as root because `pvesh`, `smartctl` and reading the whole journal need it.
+chmod 755 /usr/local/bin/alertd
+install -d -m 700 /etc/alertd
+(umask 077; cat > /etc/alertd/config.toml <<EOF
+token = "$TOKEN"
+peer = "http://$PEER_IP:9877"
+peer_name = "$PEER_NAME"
+check_backups = true
 
-## wire up crowdsec
-edit `/etc/crowdsec/notifications/http.yaml`:
-```yaml
+[webhooks]
+general = "$GENERAL"
+security = "$SECURITY"
+backup = "$BACKUP"
+EOF
+)
+chmod 600 /etc/alertd/config.toml
+systemctl daemon-reload
+systemctl enable --now alertd
+alertd check-config
+```
+check that the nodes see each other. on node1:
+```
+curl -s -H "X-Alertd-Token: $TOKEN" http://192.168.1.12:9877/health
+```
+it prints `ok`. without the header it answers 403, which is also correct. if the connection hangs, see the firewall step below.
+
+## 7. send crowdsec bans through alertd
+on every node with crowdsec. this replaces the http notification file, a copy of the old one is kept.
+```
+cp /etc/crowdsec/notifications/http.yaml /root/crowdsec-http.yaml.bak
+cat > /etc/crowdsec/notifications/http.yaml <<'EOF'
 type: http
 name: http_default
 log_level: info
@@ -47,52 +124,110 @@ method: POST
 headers:
   Content-Type: "application/json"
 timeout: 10s
+EOF
+crowdsec -t && systemctl restart crowdsec
+cscli notifications test http_default
 ```
-the profile that lists `http_default` under `notifications` stays as it is. check with `crowdsec -t`, restart crowdsec, then `cscli notifications test http_default`.
+the profile that lists `http_default` under `notifications` stays as it is. if you have no notification profile yet, add `notifications: [http_default]` to the profiles in `/etc/crowdsec/profiles.yaml`.
 
-## wire up root mail
-in `/etc/aliases`:
+## 8. send root mail through alertd
+on every node. cron, apt and smartd mail goes to root, this turns it into quiet discord messages.
 ```
-root: root, "|/usr/local/bin/alertd mail"
+cp /etc/aliases /root/aliases.bak
+sed -i '/^root:/d' /etc/aliases
+echo 'root: root, "|/usr/local/bin/alertd mail"' >> /etc/aliases
+newaliases
+printf 'Subject: alertd mail test\n\nhello\n' | sendmail root
 ```
-then `newaliases`. the local mailbox delivery stays as a fallback. if alertd is down, the pipe exits with 75 and postfix queues and retries.
+the local mailbox delivery stays as a fallback. if alertd is down, postfix keeps the mail and retries.
 
-## stop proxmox from sending email
-proxmox sends backup and system mails through its notification system straight to the address of `root@pam`, which ignores `.forward`. add a webhook endpoint that posts to discord and make it the target of the default matcher:
-
+## 9. stop proxmox from emailing you
+proxmox sends backup and system mails through its own notification system to the address of `root@pam`, no matter what `.forward` says. paste this once on any node, the setting is cluster wide:
 ```
-pvesh create /cluster/notifications/endpoints/webhook --name discord-general --url <webhook> --method post --header name=Content-Type,value=<base64 of application/json> --body <base64 of the json body>
+GENERAL='https://discord.com/api/webhooks/ID/TOKEN'
+BODY='{"embeds":[{"title":"{{ escape title }}","description":"{{ escape message }}","color":{{#if (eq severity "error")}}15548997{{else}}{{#if (eq severity "warning")}}16705372{{else}}9807270{{/if}}{{/if}},"footer":{"text":"Proxmox VE"}}],"allowed_mentions":{"parse":[]}}'
+pvesh create /cluster/notifications/endpoints/webhook --name discord-general --url "$GENERAL" --method post --header "name=Content-Type,value=$(printf 'application/json' | base64 -w0)" --body "$(printf '%s' "$BODY" | base64 -w0)"
+pvesh create /cluster/notifications/targets/discord-general/test
+```
+wait for the test message in discord. only then switch the default matcher:
+```
 pvesh set /cluster/notifications/matchers/default-matcher --target discord-general
 ```
-the body is a handlebars template, for example `{"embeds":[{"title":"{{ escape title }}","description":"{{ escape message }}","footer":{"text":"Proxmox VE"}}],"allowed_mentions":{"parse":[]}}`. test it with `pvesh create /cluster/notifications/targets/discord-general/test` before switching the matcher. this setting is cluster wide.
+from now on backup results and proxmox system messages arrive in discord, and no email is sent.
 
-## firewall
-the nodes must reach each other on tcp 9877. if the proxmox firewall drops by default, allow the lan or the other node for that port. nothing else needs to be reachable.
+## 10. firewall, only if needed
+the nodes must reach each other on tcp 9877. if the proxmox firewall drops by default, allow your lan once for the whole cluster:
+```
+pvesh create /cluster/firewall/rules --type in --action ACCEPT --proto tcp --dport 9877 --source 192.168.1.0/24 --enable 1 --comment alertd
+```
+change the source to your own network.
+
+## verify everything
+```
+systemctl is-active alertd
+ps -o rss,cmd -C alertd
+journalctl -u alertd -n 20 --no-pager
+cat /var/lib/alertd/state.json
+```
+expect `active`, about 4 MB of rss and no error lines in the journal. after the first poll tick `state.json` lists the guests that were running.
+
+## upgrade
+on the build machine:
+```
+cd /opt/alertd-src
+git pull
+cargo test --locked
+cargo build --release --locked
+install -m 755 target/release/alertd /usr/local/bin/alertd
+systemctl restart alertd
+scp target/release/alertd root@192.168.1.12:/usr/local/bin/alertd.new
+ssh root@192.168.1.12 'mv /usr/local/bin/alertd.new /usr/local/bin/alertd && systemctl restart alertd'
+```
+state and spool survive restarts. while one node restarts, the other may report it as unreachable after three minutes, which is the peer check working.
+
+## uninstall
+```
+systemctl disable --now alertd
+rm -f /usr/local/bin/alertd /etc/systemd/system/alertd.service
+systemctl daemon-reload
+rm -rf /etc/alertd /var/lib/alertd
+cp /root/crowdsec-http.yaml.bak /etc/crowdsec/notifications/http.yaml && systemctl restart crowdsec
+cp /root/aliases.bak /etc/aliases && newaliases
+```
+to give mail back to proxmox, point the default matcher at the builtin target again: `pvesh set /cluster/notifications/matchers/default-matcher --target mail-to-root`.
 
 ## day to day
 | task | command |
 |---|---|
 | status | `systemctl status alertd` |
-| logs | `journalctl -u alertd` |
+| logs | `journalctl -u alertd -f` |
 | memory | `ps -o rss,cmd -C alertd` |
-| test a ping path | `alertd send crit general "test" "ping test"` |
-| test quietly | `alertd send info general "test" "quiet"` |
-| try a config without posting | set `dry_run = true` and watch stdout |
+| ping test | `alertd send crit general "test" "ping test"` |
+| quiet test | `alertd send info general "test" "quiet"` |
+| try without posting | set `dry_run = true` in the config, restart, watch `journalctl -u alertd` |
 | inspect state | `cat /var/lib/alertd/state.json` |
 | what failed to send | `cat /var/lib/alertd/spool.json` |
 
-## upgrade
-build the new binary, copy it over `/usr/local/bin/alertd`, `systemctl restart alertd`. state and spool survive. do one node at a time, the other node then covers the gap with its peer check and you may get a short "unreachable" message, which is a nice test.
+## the unit
+| setting | why |
+|---|---|
+| `After=network-online.target pve-cluster.service` | `pvesh` needs the cluster filesystem |
+| `Restart=always`, `RestartSec=5` | a crash is a short gap, not an outage |
+| `StateDirectory=alertd` | systemd creates `/var/lib/alertd` |
+| `NoNewPrivileges`, `ProtectHome`, `PrivateTmp` | cheap hardening that does not get in the way of `pvesh` |
+| `MemoryMax=64M`, `Nice=10` | the daemon can never become the problem |
+
+it runs as root because `pvesh`, `smartctl` and reading the whole journal need it.
 
 ## troubleshooting
 | symptom | look at |
 |---|---|
-| nothing arrives in discord | `journalctl -u alertd` for `discord ... dropped` or `post failed`. check the webhook with curl. look at `spool.json` |
-| `alertd mail` fails | is the daemon running, is `ALERTD_PORT` right, does `curl 127.0.0.1:9877/health` answer 403 (which proves it listens) |
-| peer message every few minutes | token differs between the nodes, firewall blocks 9877, or the other daemon is down |
-| a stopped container pings | by design, a guest that was running and stopped is a problem. add its vmid to `ignore_guests` |
-| a stopped container never pings | it was never seen running by this daemon, start it once |
+| nothing arrives in discord | `journalctl -u alertd` for `post failed` or `dropped`. test the webhook with curl. look at `spool.json` |
+| `alertd mail` fails | is the daemon running. `curl http://127.0.0.1:9877/health` answering 403 proves it listens |
+| peer message every few minutes | the token differs between the nodes, port 9877 is blocked, or the other daemon is down |
+| a stopped container pings | by design. add its vmid to `ignore_guests` in the config |
+| a stopped container never pings | this daemon never saw it running, start it once |
 | too many pings | find the alert in the [Alert Reference](Alert-Reference) and lower its severity |
-| no crowdsec alerts | `cscli notifications test http_default`, then check `journalctl -u crowdsec` for plugin errors |
-| `smartctl` finds nothing | run `smartctl --scan -j` by hand. usb bridges often need `-d sat`, which the scan reports |
-| high rss | it should stay near 4 MB. check `spool.json` size and the number of batches |
+| no crowdsec alerts | `cscli notifications test http_default`, then `journalctl -u crowdsec` for plugin errors |
+| `smartctl` finds nothing | run `smartctl --scan -j` by hand. usb bridges often need `-d sat`, the scan reports it |
+| high memory | it should stay near 4 MB. check the size of `spool.json` |

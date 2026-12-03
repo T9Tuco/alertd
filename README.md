@@ -53,31 +53,31 @@ plain rust, no async runtime. `ureq` with rustls for discord, `tiny_http` for th
 - `peer` the node to node heartbeat
 
 ## install
-you need a recent rust toolchain on any debian 13 machine, the same release as the nodes.
+on a debian 13 box, as root. the full two node walkthrough with crowdsec, mail and proxmox wiring is in [install and operate](wiki/Install-and-Operate.md), this is the short version.
 
 ```
-cargo build --release
-cargo test
+apt update && apt install -y build-essential pkg-config git curl openssl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+. "$HOME/.cargo/env"
+git clone https://github.com/T9Tuco/alertd.git /opt/alertd-src
+cd /opt/alertd-src
+cargo build --release --locked
+```
+
+write the config, then install and start:
+
+```
+install -d -m 700 /etc/alertd
+install -m 600 deploy/config.example.toml /etc/alertd/config.toml
+nano /etc/alertd/config.toml
 ./deploy/install.sh
+alertd check-config
+alertd send info general "alertd test" "quiet message, no ping"
 ```
 
-then edit `/etc/alertd/config.toml`, run `alertd check-config` and `systemctl restart alertd`. do this on every node, each node points `peer` at the other.
+every node gets its own config with the same `token` and `peer` pointing at the other node. to send a manual message use `alertd send crit general "title" "text"`.
 
-point crowdsec at it by setting the plugin url to `http://127.0.0.1:9877/crowdsec` and the format to `{{.|toJson}}`. for root mail, put `root: root, "|/usr/local/bin/alertd mail"` in `/etc/aliases` and run `newaliases`. to send a manual message use `alertd send crit general "title" "text"`.
-
-| key | default | what it does |
-|---|---|---|
-| `listen` | `0.0.0.0:9877` | address of the local endpoint |
-| `token` | empty | shared secret for `/health`, same on both nodes |
-| `peer` | empty | url of the other node's alertd |
-| `check_backups` | `false` | watch the backup task list |
-| `backup_stale_hours` | `30` | hours without a good backup before an alert |
-| `digest_hour` | `8` | hour of the daily report |
-| `down_grace_secs` | `120` | how long a guest may be down before an alert |
-| `wave_threshold` | `5` | bans per minute that count as a wave |
-| `dedup_secs` | `900` | default cooldown for keyed alerts |
-| `ignore_guests` | empty | vmids to skip |
-| `dry_run` | `false` | print payloads instead of posting |
+all keys with their defaults are in [configuration](wiki/Configuration.md).
 
 ## docs
 the code is explained piece by piece in the [wiki](wiki/Home.md): [architecture](wiki/Architecture.md), [sender pipeline](wiki/Sender-Pipeline.md), [alert sources](wiki/Alert-Sources.md), [alert reference](wiki/Alert-Reference.md), [configuration](wiki/Configuration.md), [local api and cli](wiki/Local-API-and-CLI.md), [install and operate](wiki/Install-and-Operate.md) and [development](wiki/Development.md).
