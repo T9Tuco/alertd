@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn local_ips() {
-        assert!(is_local_ip("192.168.68.5"));
+        assert!(is_local_ip("192.168.1.5"));
         assert!(is_local_ip("100.101.1.1"));
         assert!(is_local_ip("fd00::1"));
         assert!(!is_local_ip("8.8.8.8"));

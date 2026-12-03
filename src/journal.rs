@@ -172,8 +172,8 @@ mod tests {
     #[test]
     fn ssh_parsing() {
         assert_eq!(
-            parse_ssh("Accepted publickey for root from 192.168.68.5 port 5000 ssh2"),
-            Some(Ssh::Accepted("root".into(), "192.168.68.5".into()))
+            parse_ssh("Accepted publickey for root from 192.168.1.5 port 5000 ssh2"),
+            Some(Ssh::Accepted("root".into(), "192.168.1.5".into()))
         );
         assert_eq!(
             parse_ssh("Failed password for invalid user bob from 1.2.3.4 port 22 ssh2"),

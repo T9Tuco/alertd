@@ -2,6 +2,8 @@
 name = "alertd"
 version = "0.1.0"
 edition = "2021"
+description = "Small daemon that turns Proxmox node events into quiet Discord alerts"
+license = "MIT"
 
 [dependencies]
 ureq = { version = "3", default-features = false, features = ["rustls"] }

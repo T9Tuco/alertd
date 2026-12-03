@@ -39,6 +39,8 @@ one process, a few threads. sources push alerts into a queue, one sender thread 
 ## the part you should read first
 alertd runs as root, because it calls `pvesh`, `smartctl` and `journalctl`. it listens on one port in your lan. `/health` needs the shared token, `/event` and `/crowdsec` accept loopback only. the config holds your webhook urls, keep it at mode 600 and never paste a webhook url anywhere, whoever has it can post in your channel.
 
+the node to node check and the token travel over plain http, so this is for a trusted lan only, not for the internet. the alert texts are in german because that is who reads them here, they live in `poll.rs`, `journal.rs` and `http.rs` if you want to translate them.
+
 it is young and written for one homelab with two nodes. thresholds are my guesses. the poller assumes a guest that was running and is now stopped is a problem, so a container you stop on purpose alerts once. no warranty.
 
 ## how it is built
