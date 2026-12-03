@@ -96,3 +96,6 @@ any thread can hold a `Sender` clone and call `send(Alert)`. start it in `daemon
 - a guest stopped on purpose alerts once
 - the discord texts are german
 - there is no test for the thread wiring itself, only for the logic
+
+## wiki publishing
+the pages in `wiki/` are the source. a github action (`.github/workflows/wiki.yml`) copies them to the github wiki on every push that touches `wiki/`, removing the `.md` ending from links between pages on the way. edit the files in the repo, not in the github wiki, because the action overwrites the wiki with the repo content. the action can also be started by hand from the actions tab.

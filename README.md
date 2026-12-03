@@ -53,7 +53,7 @@ plain rust, no async runtime. `ureq` with rustls for discord, `tiny_http` for th
 - `peer` the node to node heartbeat
 
 ## install
-on a debian 13 box, as root. the full two node walkthrough with crowdsec, mail and proxmox wiring is in [install and operate](wiki/Install-and-Operate.md), this is the short version.
+on a debian 13 box, as root. the full two node walkthrough with crowdsec, mail and proxmox wiring is in [install and operate](https://github.com/T9Tuco/alertd/wiki/Install-and-Operate), this is the short version.
 
 ```
 apt update && apt install -y build-essential pkg-config git curl openssl
@@ -77,10 +77,10 @@ alertd send info general "alertd test" "quiet message, no ping"
 
 every node gets its own config with the same `token` and `peer` pointing at the other node. to send a manual message use `alertd send crit general "title" "text"`.
 
-all keys with their defaults are in [configuration](wiki/Configuration.md).
+all keys with their defaults are in [configuration](https://github.com/T9Tuco/alertd/wiki/Configuration).
 
 ## docs
-the code is explained piece by piece in the [wiki](wiki/Home.md): [architecture](wiki/Architecture.md), [sender pipeline](wiki/Sender-Pipeline.md), [alert sources](wiki/Alert-Sources.md), [alert reference](wiki/Alert-Reference.md), [configuration](wiki/Configuration.md), [local api and cli](wiki/Local-API-and-CLI.md), [install and operate](wiki/Install-and-Operate.md) and [development](wiki/Development.md).
+the code is explained piece by piece in the [wiki](https://github.com/T9Tuco/alertd/wiki): [architecture](https://github.com/T9Tuco/alertd/wiki/Architecture), [sender pipeline](https://github.com/T9Tuco/alertd/wiki/Sender-Pipeline), [alert sources](https://github.com/T9Tuco/alertd/wiki/Alert-Sources), [alert reference](https://github.com/T9Tuco/alertd/wiki/Alert-Reference), [configuration](https://github.com/T9Tuco/alertd/wiki/Configuration), [local api and cli](https://github.com/T9Tuco/alertd/wiki/Local-API-and-CLI), [install and operate](https://github.com/T9Tuco/alertd/wiki/Install-and-Operate) and [development](https://github.com/T9Tuco/alertd/wiki/Development).
 
 ## credits
 the idea that alerts should be rare comes from every pager rotation that ever burned someone out. discord embeds, rate limit headers and `allowed_mentions` are documented by discord.

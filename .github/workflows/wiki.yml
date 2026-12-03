@@ -1,0 +1,44 @@
+name: wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiki/**"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: publish wiki pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stage"
+          for f in wiki/*.md; do
+            sed -E 's/\]\(([A-Za-z0-9_-]+)\.md\)/](\1)/g' "$f" > "$RUNNER_TEMP/stage/$(basename "$f")"
+          done
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.wiki.git" "$RUNNER_TEMP/wiki"
+          rsync -a --delete --exclude .git "$RUNNER_TEMP/stage/" "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git config user.name tucot9
+          git config user.email 186250778+t9tuco@users.noreply.github.com
+          git add -A
+          if git diff --cached --quiet; then
+            echo "wiki already up to date"
+          else
+            git commit -q -m "sync wiki from repo"
+            git push origin HEAD
+          fi
